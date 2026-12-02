@@ -82,20 +82,30 @@ CI additionally runs a smoke test that executes the action end to end against a 
 
 ## Releasing
 
-Releases are cut by maintainers from the `Release` workflow. It re-runs the tests from the tag, builds and pushes the multi-architecture image to GHCR, creates the GitHub release, and repoints the moving major tag (`v1`) at it, skipping that last step for pre-releases.
+A release is cut from `main`, by a maintainer, with the **Cut release** workflow. Nobody pushes a release tag by hand: the repository refuses a `v*` tag from anyone but the release path, organisation owners included, so that a stolen personal token cannot publish a release to everyone who uses `@v1`.
 
-`action.yml` references **one exact image version**, for example `docker://ghcr.io/artefactflow/publish-version-action:1.2.3`, and that reference is part of the release commit. A floating `:1` would be less work, but it would mean someone who pins `uses: ...@v1.2.0` or a commit SHA silently gets a newer image on your next release: pinning has to actually pin. The release workflow refuses to publish when the reference and the tag disagree.
+### How to release
 
-So each release is:
+1. **Point `action.yml` at the new image.** In a pull request, change `runs.image` to the version you are releasing, for example `docker://ghcr.io/artefactflow/publish-version-action:1.2.3`. Merge it once the checks pass.
+2. **Cut the release.** On GitHub, open **Actions**, choose **Cut release**, then **Run workflow**. Leave **Use workflow from** on `main`, enter the version without the `v` (`1.2.3`, or `1.2.3-rc.1` for a pre-release), and run it.
+3. **Watch the Release workflow.** Cut release checks the version and the image reference, tags the head of `main` as `v1.2.3` and pushes the tag; that starts **Release**. Release re-runs the tests from the tag, builds and scans the multi-architecture image, pushes it to GHCR, creates the GitHub release, and moves the major tag (`v1`) to it. A pre-release does not move the major tag.
+4. **Check the result.** The release is on the **Releases** page with its SBOMs attached, and `v1` points at the same commit as `v1.2.3`.
 
-1. Update `runs.image` in `action.yml` to the version being released, and commit.
-2. Tag that commit (`git tag v1.2.3`) and push the tag. Pushing the tag starts the `Release` workflow.
+If Cut release fails, nothing has been tagged: fix the cause (usually the image reference) on `main` and run it again. If Release fails after the tag exists, fix the cause and re-run Release: start it by hand and choose the tag (not a branch) under **Use workflow from**. A release tag is never moved or deleted, so a broken release is replaced by the next version, never repaired in place.
 
-Until the workflow finishes, the tag exists but its image does not, so the action is briefly unusable at that ref. Nothing consumes a tag before its release exists, so this is safe. To re-run a release, start the `Release` workflow by hand and choose the tag (not a branch) under **Use workflow from**.
+### Who can release
+
+Anyone with write access to the repository can start Cut release, and it only ever tags the head of `main`, which changes only through a pull request with passing checks. The workflow pushes with the repository's release deploy key, which is a secret of the environment `release`: only `main` and `v*` tags can use it, so a copy of the workflow edited on a branch cannot. The key, the environment and the rulesets are managed in the organisation's infrastructure code, not in this repository.
+
+### Why action.yml names one exact image
+
+`action.yml` references **one exact image version**, and that reference is part of the release commit. A floating `:1` would be less work, but it would mean someone who pins `uses: ...@v1.2.0` or a commit SHA silently gets a newer image on your next release. Pinning has to actually pin. Both workflows refuse a release whose image reference and version disagree.
+
+Until Release finishes, the tag exists but its image does not, so the action is briefly unusable at that ref. Nothing consumes a tag before its release exists, so this is safe.
 
 ### The first release
 
-The first release follows the same steps. No image exists yet when you commit, but the release workflow pushes and tags the image before it creates the GitHub release and moves the major tag, so `action.yml` can already name the image of the version being released. Immediately after the first run:
+The first release follows the same steps. No image exists yet when you merge step 1, but the release workflow pushes and tags the image before it creates the GitHub release and moves the major tag, so `action.yml` can already name the image of the version being released. Immediately after the first run:
 
 1. Confirm the package is **public**: GHCR packages are not reliably public just because the repository is, and a private image fails for every consumer with an unauthorized pull. Check under the organisation's Packages settings.
 

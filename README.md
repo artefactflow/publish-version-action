@@ -404,6 +404,32 @@ The import moved into ArtefactFlow: the action no longer converts the report its
 
 The release also adds `vulnerabilities-producer-version`, which records the scanner's version with its findings when the report states none (or the wrong one), and reads SARIF, OSV-Scanner, GitLab and Snyk reports as well as Trivy, Grype, CycloneDX and native.
 
+## Pinning a version
+
+`@v1` follows the newest `1.x` release: you get fixes without changing your workflow, but you also run whatever `v1` points at on your next run. To run exactly the code you reviewed, pin the action to a full commit SHA, and keep the version as a comment:
+
+```yaml
+- uses: artefactflow/publish-version-action@37b07381a799c68cf498e278f6f79ca7d201ceca # v1.2.0
+```
+
+Take the SHA of a release from its tag: `git ls-remote https://github.com/artefactflow/publish-version-action refs/tags/v1.2.0`, or the commit shown on the release page.
+
+A pinned SHA cannot be moved: not by us, and not by anyone who might gain access to this repository. The container image is pinned too: each release's `action.yml` names one exact image version, so the SHA fixes both the code and the image it runs.
+
+To keep pinned SHAs up to date, let Dependabot propose updates. It updates the SHA and the version comment together:
+
+```yaml
+# .github/dependabot.yml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+```
+
+The examples in this README use `@v1` for readability.
+
 ## Troubleshooting
 
 | Symptom | Cause |
